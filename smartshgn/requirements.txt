@@ -1,0 +1,14 @@
+# --- Ядро расчёта (core/) ---
+numpy>=1.24
+scipy>=1.10
+pandas>=2.0
+matplotlib>=3.7
+openpyxl>=3.1          # чтение/запись .xlsx
+
+# --- Бэкенд мини-аппа (backend/) ---
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9   # приём загружаемых файлов в FastAPI
+
+# --- Telegram-бот (bot/) ---
+aiogram>=3.4

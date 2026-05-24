@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>СмартШГН — токограмма в динамограмму</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.32.0/plotly.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0e1418; --panel:#161f26; --panel-2:#1d2a33;
+    --line:#2a3a45; --ink:#e8eef2; --dim:#8aa0ad;
+    --amber:#f0a830; --teal:#3fb6a8; --red:#e2604f; --green:#4caf7d;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:'IBM Plex Sans',sans-serif; font-size:15px; line-height:1.5;
+    padding:14px 14px 40px; min-height:100vh;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace}
+  header{margin-bottom:16px}
+  h1{font-size:19px;font-weight:700;letter-spacing:.3px}
+  h1 .tag{color:var(--amber)}
+  .sub{color:var(--dim);font-size:12.5px;margin-top:3px}
+  .card{
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:12px; padding:14px; margin-bottom:12px;
+  }
+  .card h2{
+    font-size:12px;font-weight:600;text-transform:uppercase;
+    letter-spacing:1.4px;color:var(--dim);margin-bottom:10px;
+  }
+  /* загрузка файла */
+  .drop{
+    border:1.5px dashed var(--line); border-radius:10px;
+    padding:22px 12px; text-align:center; cursor:pointer;
+    transition:border-color .15s,background .15s;
+  }
+  .drop:active{border-color:var(--amber);background:var(--panel-2)}
+  .drop .ic{font-size:26px}
+  .drop .t{font-weight:600;margin-top:6px}
+  .drop .h{color:var(--dim);font-size:12px;margin-top:2px}
+  .drop.has{border-color:var(--teal);border-style:solid}
+  input[type=file]{display:none}
+  /* параметры */
+  .params summary{
+    cursor:pointer;color:var(--dim);font-size:12px;
+    text-transform:uppercase;letter-spacing:1.2px;list-style:none;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .params summary::-webkit-details-marker{display:none}
+  .params summary .chev{transition:transform .2s}
+  .params[open] summary .chev{transform:rotate(180deg)}
+  .grid{
+    display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:12px;
+  }
+  .field label{display:block;font-size:11px;color:var(--dim);margin-bottom:3px}
+  .field input,.field select{
+    width:100%;background:var(--panel-2);border:1px solid var(--line);
+    border-radius:7px;color:var(--ink);padding:7px 9px;
+    font-family:'IBM Plex Mono',monospace;font-size:13px;
+  }
+  .field input:focus,.field select:focus{outline:none;border-color:var(--amber)}
+  /* кнопка */
+  .btn{
+    width:100%;background:var(--amber);color:#1a1205;border:none;
+    border-radius:10px;padding:13px;font-weight:700;font-size:15px;
+    font-family:'IBM Plex Sans',sans-serif;cursor:pointer;margin-top:4px;
+  }
+  .btn:disabled{opacity:.45}
+  .btn.ghost{background:transparent;color:var(--teal);
+    border:1px solid var(--line);margin-top:8px}
+  /* результаты */
+  #out{display:none}
+  #chart{width:100%;height:340px}
+  .hint{color:var(--dim);font-size:11px;text-align:center;margin-top:6px}
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:1px;
+    background:var(--line);border-radius:8px;overflow:hidden}
+  .metric{background:var(--panel);padding:9px 11px}
+  .metric .k{font-size:10.5px;color:var(--dim);text-transform:uppercase;
+    letter-spacing:.6px}
+  .metric .v{font-family:'IBM Plex Mono',monospace;font-size:16px;
+    font-weight:600;margin-top:2px}
+  /* диагноз */
+  .diag-head{display:flex;align-items:baseline;gap:10px}
+  .diag-badge{
+    font-family:'IBM Plex Mono',monospace;font-size:24px;font-weight:600;
+    color:var(--amber);background:var(--panel-2);border-radius:8px;
+    width:46px;height:46px;display:flex;align-items:center;justify-content:center;
+  }
+  .diag-desc{font-weight:600}
+  .diag-conf{color:var(--dim);font-size:12px;margin-top:1px}
+  .bar{height:5px;background:var(--panel-2);border-radius:3px;
+    margin-top:7px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:var(--teal)}
+  .top3{margin-top:11px;display:flex;flex-direction:column;gap:5px}
+  .t3row{display:flex;align-items:center;gap:8px;font-size:12.5px}
+  .t3row .lab{font-family:'IBM Plex Mono',monospace;color:var(--amber);width:18px}
+  .t3row .pc{margin-left:auto;color:var(--dim);font-family:'IBM Plex Mono',monospace}
+  .notes{margin-top:10px;font-size:11.5px;color:var(--dim)}
+  .notes div{padding-left:14px;position:relative;margin-top:3px}
+  .notes div::before{content:'›';position:absolute;left:2px;color:var(--amber)}
+  .warn{background:rgba(226,96,79,.12);border:1px solid rgba(226,96,79,.4);
+    color:#f0b3aa;border-radius:8px;padding:9px 11px;font-size:12px;margin-top:10px}
+  #err{display:none;color:#f0b3aa;font-size:13px;text-align:center;padding:8px}
+  .spin{display:inline-block;width:15px;height:15px;border:2px solid #1a1205;
+    border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite;
+    vertical-align:-2px;margin-right:7px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Смарт<span class="tag">ШГН</span></h1>
+  <div class="sub">Виртуальная динамограмма из токограммы ШГН</div>
+</header>
+
+<div class="card">
+  <h2>Токограмма</h2>
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept=".csv,.txt,.xlsx,.xls">
+    <div class="ic">📈</div>
+    <div class="t" id="dropT">Выбрать файл I(t)</div>
+    <div class="h">CSV, TXT или Excel · до 8 МБ</div>
+  </label>
+</div>
+
+<details class="card params">
+  <summary>Параметры СК и скважины <span class="chev">⌄</span></summary>
+  <div class="grid">
+    <div class="field"><label>Длина хода, м</label><input id="stroke_length" class="mono" inputmode="decimal" placeholder="3.0"></div>
+    <div class="field"><label>Качаний в мин</label><input id="spm" class="mono" inputmode="decimal" placeholder="6.0"></div>
+    <div class="field"><label>Частота записи, Гц</label><input id="sample_rate" class="mono" inputmode="decimal" placeholder="50"></div>
+    <div class="field"><label>r / L кривошипа</label><input id="crank_pitman_ratio" class="mono" inputmode="decimal" placeholder="0.30"></div>
+    <div class="field"><label>Ø плунжера, мм</label><input id="plunger_diam_mm" class="mono" inputmode="decimal" placeholder="38"></div>
+    <div class="field"><label>Глубина спуска, м</label><input id="pump_depth" class="mono" inputmode="decimal" placeholder="1200"></div>
+    <div class="field"><label>Вес штанг, кН</label><input id="rod_weight_air" class="mono" inputmode="decimal" placeholder="32"></div>
+    <div class="field"><label>Вес жидкости, кН</label><input id="fluid_load" class="mono" inputmode="decimal" placeholder="24"></div>
+    <div class="field"><label>Напряжение, В</label><input id="motor_voltage" class="mono" inputmode="decimal" placeholder="380"></div>
+    <div class="field"><label>cos φ</label><input id="motor_cos_phi" class="mono" inputmode="decimal" placeholder="0.82"></div>
+    <div class="field"><label>КПД двигателя</label><input id="motor_eff" class="mono" inputmode="decimal" placeholder="0.88"></div>
+    <div class="field"><label>Момент противовеса, кН·м</label><input id="cb_moment" class="mono" inputmode="decimal" placeholder="авто"></div>
+    <div class="field"><label>Масштаб тока, А/отсчёт</label><input id="current_scale" class="mono" inputmode="decimal" placeholder="1.0"></div>
+  </div>
+  <div class="hint" style="padding:0 14px 12px">Масштаб тока — если файл записан в «сырых» отсчётах СКАДА, а не в амперах. На форму карты не влияет, только на масштаб нагрузки.</div>
+</details>
+
+<div class="card" id="recCard" style="display:none">
+  <h2>Карта в файле</h2>
+  <div class="field"><label>Запись (дата-время съёмки)</label>
+    <select id="recSel" class="mono"></select>
+  </div>
+  <div class="hint">Файл — выгрузка БД токограмм: одна строка = одна карта. Выберите запись для анализа.</div>
+</div>
+
+<button class="btn" id="go" disabled>Построить динамограмму</button>
+<div id="err"></div>
+
+<div id="out">
+  <div class="card">
+    <h2>Виртуальная динамограмма</h2>
+    <div id="chart"></div>
+    <div class="hint">Жест двумя пальцами — масштаб · двойной тап — сброс</div>
+    <button class="btn ghost" id="dl">Скачать PNG</button>
+  </div>
+
+  <div class="card">
+    <h2>Характеристики карты</h2>
+    <div class="metrics" id="metrics"></div>
+  </div>
+
+  <div class="card">
+    <h2>Диагноз</h2>
+    <div class="diag-head">
+      <div class="diag-badge" id="dBadge">—</div>
+      <div>
+        <div class="diag-desc" id="dDesc">—</div>
+        <div class="diag-conf" id="dConf"></div>
+      </div>
+    </div>
+    <div class="bar"><i id="dBar" style="width:0%"></i></div>
+    <div class="top3" id="top3"></div>
+    <div class="notes" id="notes"></div>
+    <div class="warn">
+      Правиловый прототип по поверхностной карте. Диагноз ориентировочный:
+      классы атласа а–м строятся по глубинной динамограмме.
+    </div>
+  </div>
+</div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const API = "";                       // тот же origin, что и статика
+const $ = id => document.getElementById(id);
+const PARAM_IDS = ["stroke_length","spm","sample_rate","crank_pitman_ratio",
+  "plunger_diam_mm","pump_depth","rod_weight_air","fluid_load",
+  "motor_voltage","motor_cos_phi","motor_eff","cb_moment","current_scale"];
+
+let chosenFile = null;
+
+$("file").addEventListener("change", async e => {
+  chosenFile = e.target.files[0] || null;
+  $("recCard").style.display = "none";
+  $("recSel").innerHTML = "";
+  if (chosenFile) {
+    $("drop").classList.add("has");
+    $("dropT").textContent = chosenFile.name;
+    $("drop").querySelector(".ic").textContent = "✓";
+    await loadRecords();
+  }
+  $("go").disabled = !chosenFile;
+});
+
+// Запрашивает список карт; для выгрузки БД токограмм показывает выбор записи.
+async function loadRecords() {
+  try {
+    const fd = new FormData();
+    fd.append("file", chosenFile);
+    fd.append("init_data", tg?.initData || "");
+    const r = await fetch(API + "/api/records", { method:"POST", body:fd });
+    if (!r.ok) return;
+    const recs = (await r.json()).records || [];
+    if (recs.length < 2) return;            // простой CSV — выбор не нужен
+    const sel = $("recSel");
+    sel.innerHTML = "";
+    recs.forEach(rec => {
+      const o = document.createElement("option");
+      o.value = rec.index;
+      o.textContent = rec.datetime + (rec.valid ? "" : "  (станок стоял)");
+      o.disabled = !rec.valid;
+      sel.appendChild(o);
+    });
+    // по умолчанию — последняя рабочая запись
+    const lastValid = [...recs].reverse().find(x => x.valid);
+    sel.value = (lastValid || recs[recs.length-1]).index;
+    $("recCard").style.display = "block";
+  } catch (e) { /* выбор записи необязателен */ }
+}
+
+function buildForm() {
+  const fd = new FormData();
+  fd.append("file", chosenFile);
+  fd.append("init_data", tg?.initData || "");
+  fd.append("sample_rate", $("sample_rate").value || "50");
+  const recSel = $("recSel");
+  fd.append("record_index", (recSel && recSel.value !== "") ? recSel.value : "-1");
+  PARAM_IDS.forEach(id => {
+    if (id === "sample_rate") return;
+    fd.append(id, $(id).value || "");
+  });
+  return fd;
+}
+
+function showErr(msg) {
+  $("err").style.display = "block";
+  $("err").textContent = "⚠ " + msg;
+}
+
+async function analyze() {
+  $("err").style.display = "none";
+  $("go").disabled = true;
+  $("go").innerHTML = '<span class="spin"></span>Расчёт…';
+  try {
+    const r = await fetch(API + "/api/analyze", { method:"POST", body:buildForm() });
+    if (!r.ok) {
+      const t = await r.text();
+      throw new Error(r.status + " · " + t.slice(0,160));
+    }
+    render(await r.json());
+  } catch (e) {
+    showErr(e.message || "Не удалось обработать файл");
+  } finally {
+    $("go").disabled = false;
+    $("go").textContent = "Построить динамограмму";
+  }
+}
+
+function render(d) {
+  $("out").style.display = "block";
+
+  // --- замкнутая петля динамограммы (Plotly: зум/пан из коробки) ---
+  const S = d.S.concat([d.S[0]]);
+  const P = d.P.concat([d.P[0]]);
+  Plotly.newPlot("chart", [{
+    x:S, y:P, mode:"lines", type:"scatter",
+    line:{color:"#3fb6a8", width:2.2},
+    fill:"toself", fillcolor:"rgba(63,182,168,0.10)",
+    hovertemplate:"S %{x:.3f} м<br>P %{y:.2f} кН<extra></extra>",
+  }], {
+    paper_bgcolor:"#161f26", plot_bgcolor:"#0e1418",
+    font:{color:"#8aa0ad", family:"IBM Plex Mono", size:11},
+    margin:{l:48,r:14,t:10,b:40},
+    xaxis:{title:"S, м", gridcolor:"#2a3a45", zeroline:false},
+    yaxis:{title:"P, кН", gridcolor:"#2a3a45", zeroline:false},
+    dragmode:"pan",
+  }, {
+    responsive:true, displayModeBar:false, scrollZoom:true,
+    doubleClick:"reset",
+  });
+
+  // --- характеристики ---
+  const m = d.metrics;
+  const rows = [
+    ["Pmax", m.P_max_kN + " кН"],
+    ["Pmin", m.P_min_kN + " кН"],
+    ["Амплитуда", m.amplitude_kN + " кН"],
+    ["Ход", m.stroke_m + " м"],
+    ["Работа за цикл", m.work_kN_m + " кН·м"],
+    ["Полнота карты", m.card_fullness],
+    ["Момент противовеса", m.counterbalance_kN_m + " кН·м"],
+  ];
+  $("metrics").innerHTML = rows.map(([k,v]) =>
+    `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`
+  ).join("");
+
+  // --- диагноз ---
+  const dg = d.diagnosis;
+  $("dBadge").textContent = dg.label;
+  $("dDesc").textContent = dg.description;
+  $("dConf").textContent = "уверенность " + Math.round(dg.confidence*100) + " %";
+  $("dBar").style.width = Math.round(dg.confidence*100) + "%";
+  $("top3").innerHTML = dg.top3.map(t =>
+    `<div class="t3row"><span class="lab">${t.label}</span>`+
+    `<span>${t.description}</span>`+
+    `<span class="pc">${Math.round(t.probability*100)}%</span></div>`
+  ).join("");
+  $("notes").innerHTML = (d.notes||[]).map(n=>`<div>${n}</div>`).join("");
+
+  $("out").scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+// скачивание PNG
+$("dl").addEventListener("click", async () => {
+  try {
+    const r = await fetch(API + "/api/render", { method:"POST", body:buildForm() });
+    if (!r.ok) throw new Error("render " + r.status);
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "dynacard.png"; a.click();
+    URL.revokeObjectURL(url);
+  } catch (e) { showErr("Не удалось получить PNG"); }
+});
+
+$("go").addEventListener("click", analyze);
+</script>
+</body>
+</html>
